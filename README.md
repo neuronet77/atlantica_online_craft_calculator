@@ -1,49 +1,87 @@
-# Atlantica Online Craft Calculator
+# Atlantica Online Craft Calculator (PHP)
 
-Calculates craft prices, gained craft XP, estimated craft times etc.
+Core domain library for the Atlantica Online Craft Calculator, ported from the
+original Ruby gem to PHP. Calculates craft prices, gained craft XP, estimated
+craft times, shopping lists, craft schedules, leftovers and craft trees.
+
+This package contains **no framework code** – it is pure PHP domain logic plus
+the bundled game data. It is consumed by:
+
+* [`atlantica_online_craft_calculator_engine`](https://github.com/neuronet77/atlantica_online_craft_calculator_engine)
+  – the PHP REST API (port of the Rails mountable engine)
+* which is consumed by the React frontend in
+  [`atlantica_online_craft_calculator_web`](https://github.com/neuronet77/atlantica_online_craft_calculator_web)
+
+## Requirements
+
+* PHP >= 8.1
+* [Composer](https://getcomposer.org/)
 
 ## Installation
 
-Add this line to your application's Gemfile:
-
-    gem 'atlantica_online_craft_calculator'
-
-And then execute:
-
-    $ bundle
-
-Or install it yourself as:
-
-    $ gem install atlantica_online_craft_calculator
+```bash
+composer install
+```
 
 ## Usage
 
-Check Ruby on Rails engine which uses this gem:
-https://github.com/jana4u/atlantica_online_craft_calculator_engine
+```php
+use AtlanticaOnlineCraftCalculator\Item;
+use AtlanticaOnlineCraftCalculator\ItemCraft;
+use AtlanticaOnlineCraftCalculator\Crafter;
 
-Check Ruby on Rails application using that engine:
-https://github.com/jana4u/atlantica_online_craft_calculator_web
+Item::loadDataFromYaml();
 
-## Contributing
+$item = Item::find('Ashen Jewel');
+$itemCraft = new ItemCraft($item, 5);
 
-1. Fork it
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Added some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create new Pull Request
+echo $itemCraft->totalPrice();       // total shopping-list price
+echo $itemCraft->totalWorkload();    // total workload
+foreach ($itemCraft->shoppingList() as $line) {
+    echo $line->name(), ' x ', $line->quantity, "\n";
+}
 
-## Credits
+$crafter = new Crafter(120); // auto-craft level
+echo $crafter->secondsDurationForWorkload($itemCraft->totalWorkload());
+```
 
-Inspired by: http://aop.muwing.com/game-tools/craft-calculator
-(Great tool but missing lots of newer items.)
+Custom prices and disabling crafting for specific items:
 
-For more information about auto-crafting see:
+```php
+Item::configureCustomPrices(['Ashen Crystal' => 5400]);
+Item::configureItemsWithCraftingDisabled(['Ashen Jewel']);
+```
 
-* http://www.atlantica-db.com/forum/guides-tutorials-f4/understanding-and-profit-through-auto-craft-t52.html
-* http://www.atlanticaonlinewiki.com/index.php?title=Crafting
+## Data
 
-All game information included is from the MMORPG Atlantica Online - http://at.valofe.com/
+The bundled game data lives in `data/`:
 
-Source code: https://github.com/jana4u/atlantica_online_craft_calculator
+* `items.yml` – items, ingredients, workloads, skills and prices
+* `craft_experience_levels.csv` – craft experience per level
+* `info.yml` – game version and last-updated date
 
-Copyright (c) 2012 Jana Dvořáková (Jana4U) jana4u@seznam.cz, released under the MIT license
+## Tests
+
+The test suite includes a golden cross-check (`tests/golden/`) generated from
+the original Ruby implementation, verifying that this port produces identical
+results for every craftable item in the bundled data.
+
+```bash
+composer test
+```
+
+## Notes on the port
+
+* The bundled data contains a duplicate item key (`Spirit Armor`); Ruby's Psych
+  keeps the last definition, so the YAML loader de-duplicates top-level keys the
+  same way.
+* A few items have circular crafting dependencies in the data. Pricing them
+  recurses infinitely (the original Ruby library crashes on them too); the API
+  layer detects and rejects these.
+
+## License
+
+Released under the MIT license. All game information is from the MMORPG
+Atlantica Online – http://at.valofe.com/
+
+Copyright (c) 2012 Jana Dvořáková (Jana4U) jana4u@seznam.cz
